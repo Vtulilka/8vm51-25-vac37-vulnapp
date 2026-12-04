@@ -7,7 +7,7 @@ from contextlib import closing
 from pathlib import Path
 
 from flask import Flask, jsonify, render_template, request
-
+from werkzeug.serving import WSGIRequestHandler
 from config import APP, LAB_API_TOKEN, STUDENT, VERSION
 
 
@@ -16,6 +16,24 @@ DB_PATH = Path(os.environ.get("LAB_DB_PATH", str(BASE_DIR / "data" / "users.db")
 
 app = Flask(__name__)
 app.config["LAB_API_TOKEN"] = LAB_API_TOKEN
+
+class LabRequestHandler(WSGIRequestHandler):
+    def send_header(self, keyword, value):
+        # Не раскрываем версии через HTTP-заголовок Server.
+        if keyword.lower() != "server":
+            super().send_header(keyword, value)
+
+
+@app.after_request
+def security_headers(response):
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; base-uri 'self'; object-src 'none'; "
+        "frame-ancestors 'none'; form-action 'self'"
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 def init_db():
@@ -102,6 +120,10 @@ init_db()
 
 
 if __name__ == "__main__":
-    # ПЛОХО: отладочный сервер и debug=True. Исправим в ходе лабораторной.
-    # 0.0.0.0 нужен ВНУТРИ контейнера; на ВМ публикуем порт на 127.0.0.1.
-    app.run(host="0.0.0.0", port=8000, debug=True, use_reloader=False)
+    app.run(
+        host="0.0.0.0",
+        port=8000,
+        debug=False,
+        use_reloader=False,
+        request_handler=LabRequestHandler,
+    )
