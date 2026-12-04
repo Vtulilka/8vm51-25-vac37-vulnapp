@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>vulnapp — учебный поиск</title>
+</head>
+<body>
+    <h1>Учебный поиск пользователей</h1>
+    <p><code>{{ service }}</code></p>
+    <form action="{{ url_for('search') }}" method="get">
+        <label for="name">Имя пользователя:</label>
+        <input id="name" name="name" type="text" value="{{ name }}">
+        <button type="submit">Найти</button>
+    </form>
+    <p>Примеры учебных имён: Alice, Boris, Vera.</p>
+
+    {% if searched %}
+    <h2>Результаты поиска</h2>
+    <p>Найдено записей: <strong id="result-count">{{ users | length }}</strong></p>
+    <table border="1" cellpadding="6">
+        <thead><tr><th>ID</th><th>Имя</th><th>Учебный email</th></tr></thead>
+        <tbody>
+            {% for user in users %}
+            <tr><td>{{ user.id }}</td><td>{{ user.name }}</td><td>{{ user.email }}</td></tr>
+            {% else %}
+            <tr><td colspan="3">Ничего не найдено</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+
+    <p><a href="{{ url_for('index') }}">Главная</a> · <a href="{{ url_for('health') }}">Статус сервиса</a></p>
+</body>
+</html>

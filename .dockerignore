@@ -1,0 +1,9 @@
+.git
+__pycache__
+*.pyc
+.venv
+venv
+data
+reports
+
+# В задаче 5 добавим .env и перейдём к точечному COPY.

@@ -1,0 +1,90 @@
+"""Учебный vulnapp, исходное состояние v1. Данные полностью вымышлены."""
+
+import hmac
+import os
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+
+from flask import Flask, jsonify, render_template, request
+
+from config import APP, LAB_API_TOKEN, STUDENT, VERSION
+
+
+BASE_DIR = Path(__file__).resolve().parent
+DB_PATH = Path(os.environ.get("LAB_DB_PATH", str(BASE_DIR / "data" / "users.db")))
+
+app = Flask(__name__)
+app.config["LAB_API_TOKEN"] = LAB_API_TOKEN
+
+
+def init_db():
+    """Создаём только учебную таблицу; существующие записи не удаляем."""
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(DB_PATH)) as db:
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS users ("
+            "id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL)"
+        )
+        db.executemany(
+            "INSERT OR IGNORE INTO users (id, name, email) VALUES (?, ?, ?)",
+            [
+                (1, "Alice", "alice@example.test"),
+                (2, "Boris", "boris@example.test"),
+                (3, "Vera", "vera@example.test"),
+            ],
+        )
+        db.commit()
+
+
+def service_line():
+    return f"STUDENT={STUDENT} APP={APP} VERSION={VERSION}"
+
+
+@app.get("/")
+def index():
+    return render_template(
+        "index.html", service=service_line(), searched=False, name="", users=[]
+    )
+
+
+@app.get("/health")
+def health():
+    return service_line() + "\n", 200, {"Content-Type": "text/plain; charset=utf-8"}
+
+
+@app.get("/search")
+def search():
+    # ПЛОХО: нет серверной проверки длины и допустимых символов.
+    name = request.args.get("name", "")
+    with closing(sqlite3.connect(DB_PATH)) as db:
+        db.row_factory = sqlite3.Row
+        cursor = db.cursor()
+        # ПЛОХО: пользовательская строка становится частью SQL-запроса.
+        # Исправим вручную в задаче 4, используя плейсхолдер SQLite: ?.
+        cursor.execute(
+            "SELECT id, name, email FROM users WHERE name = '" + name + "'"
+        )
+        users = cursor.fetchall()
+    return render_template(
+        "index.html", service=service_line(), searched=True, name=name, users=users
+    )
+
+
+@app.get("/api/check-token")
+def check_token():
+    """Локальная проверка учебного токена. Само значение в ответ не выводим."""
+    supplied = request.headers.get("X-Lab-Token", "")
+    expected = app.config["LAB_API_TOKEN"]
+    if not hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8")):
+        return jsonify(authorized=False, service=service_line()), 401
+    return jsonify(authorized=True, service=service_line())
+
+
+init_db()
+
+
+if __name__ == "__main__":
+    # ПЛОХО: отладочный сервер и debug=True. Исправим в ходе лабораторной.
+    # 0.0.0.0 нужен ВНУТРИ контейнера; на ВМ публикуем порт на 127.0.0.1.
+    app.run(host="0.0.0.0", port=8000, debug=True, use_reloader=False)

@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+data/
+reports/
+.pytest_cache/
+
+# В задаче 2 добавим исключение локального файла .env.

@@ -1,0 +1,10 @@
+title = "vulnapp lab: default rules plus an artificial local token"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "vulnapp-lab-token"
+description = "Artificial API token for the local vulnapp lab"
+regex = '''lab_demo_[0-9a-f]{32}'''
+keywords = ["lab_demo_"]
