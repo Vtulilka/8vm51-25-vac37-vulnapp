@@ -5,5 +5,5 @@ __pycache__
 venv
 data
 reports
-
-# В задаче 5 добавим .env и перейдём к точечному COPY.
+.env
+.env.*

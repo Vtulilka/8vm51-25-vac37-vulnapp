@@ -1,0 +1,7 @@
+#!/bin/sh
+
+printf '%s\n' 'Gitleaks: проверка изменений перед коммитом'
+
+exec gitleaks git --staged \
+  --config .gitleaks.toml \
+  --redact -v
