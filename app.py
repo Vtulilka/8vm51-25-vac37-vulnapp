@@ -1,5 +1,5 @@
 """Учебный vulnapp, исходное состояние v1. Данные полностью вымышлены."""
-
+import re
 import hmac
 import os
 import sqlite3
@@ -55,21 +55,38 @@ def health():
 
 @app.get("/search")
 def search():
-    # ПЛОХО: нет серверной проверки длины и допустимых символов.
-    name = request.args.get("name", "")
+    # ХОРОШО: принимаем ровно одно строковое значение.
+    names = request.args.getlist("name")
+    name = names[0] if len(names) == 1 else None
+
+    # ХОРОШО: проверяем тип, длину и допустимые символы на сервере.
+    if (
+        not isinstance(name, str)
+        or not 1 <= len(name) <= 40
+        or re.fullmatch(r"[A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё -]*", name) is None
+    ):
+        return jsonify(
+            error=(
+                "Укажи одно имя длиной от 1 до 40 символов. "
+                "Разрешены буквы, пробел и дефис; первый символ — буква."
+            ),
+            service=service_line(),
+        ), 400
+
     with closing(sqlite3.connect(DB_PATH)) as db:
         db.row_factory = sqlite3.Row
         cursor = db.cursor()
-        # ПЛОХО: пользовательская строка становится частью SQL-запроса.
-        # Исправим вручную в задаче 4, используя плейсхолдер SQLite: ?.
+
+        # ХОРОШО: значение передаётся отдельно от текста SQL.
         cursor.execute(
-            "SELECT id, name, email FROM users WHERE name = '" + name + "'"
+            "SELECT id, name, email FROM users WHERE name = ?",
+            (name,),
         )
         users = cursor.fetchall()
+
     return render_template(
         "index.html", service=service_line(), searched=True, name=name, users=users
     )
-
 
 @app.get("/api/check-token")
 def check_token():
